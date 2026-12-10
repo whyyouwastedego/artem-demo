@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="TaxOfficeWinForms/TaxInspection.csproj" Id="9050c635-5d60-4189-9baf-3c95511886f8" />
+  <Project Path="TaxOfficeApi/TaxOfficeApi.csproj" />
+</Solution>
+

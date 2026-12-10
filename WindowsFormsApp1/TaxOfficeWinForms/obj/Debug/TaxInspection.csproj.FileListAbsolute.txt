@@ -1,0 +1,9 @@
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\bin\Debug\TaxInspection.exe.config
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\bin\Debug\TaxInspection.exe
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\bin\Debug\TaxInspection.pdb
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.csproj.AssemblyReference.cache
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.Properties.Resources.resources
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.csproj.GenerateResource.cache
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.csproj.CoreCompileInputs.cache
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.exe
+C:\Users\gokyho\Desktop\приколы\artem\WindowsFormsApp1\TaxOfficeWinForms\obj\Debug\TaxInspection.pdb

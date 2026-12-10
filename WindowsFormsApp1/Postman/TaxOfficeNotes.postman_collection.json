@@ -1,0 +1,8 @@
+{
+  "info": { "name": "Tax Office Notes API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json", "description": "GET /api/notes returns JSON (200). For the 500 case, stop SQL Server or temporarily use an invalid SQL Server name before sending the dedicated request." },
+  "item": [
+    { "name": "Получить заметки (200)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/notes" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status code is 200', function () { pm.response.to.have.status(200); });", "pm.test('Response is valid JSON', function () { pm.response.to.be.json; });"] } }] },
+    { "name": "Ошибка БД (500)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/notes" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status code is 500 when database is unavailable', function () { pm.response.to.have.status(500); });", "pm.test('Error response is valid JSON', function () { pm.response.to.be.json; });"] } }] }
+  ],
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:5000" }]
+}
