@@ -1,71 +1,92 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace WindowsFormsApp1
 {
     internal sealed class TaxLoginForm : Form
     {
-        private const int ImageWidth = 600;
-        private const int ImageHeight = 240;
-        private const int PieceWidth = 78;
-        private const int PieceHeight = 72;
-        private const int SlotX = 420;
-        private const int SlotY = 92;
-        private const int PieceStartX = 8;
+        private const int PieceSize = 100;
         private const int CueBannerMessage = 0x1501;
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
-
         private readonly TextBox login = new TextBox();
         private readonly TextBox password = new TextBox();
-        private readonly PictureBox captcha = new PictureBox();
-        private readonly PictureBox piece = new PictureBox();
+        private readonly Panel puzzlePanel = new Panel();
+        private readonly Panel emptySlot = new Panel();
+        private readonly PictureBox movingPiece = new PictureBox();
         private readonly TrackBar slider = new TrackBar();
-        private Bitmap source;
-        private Bitmap pieceImage;
+        private readonly Button checkCaptcha = new Button();
+        private bool captchaPassed;
+        private int pieceStartX;
+        private int pieceTargetX;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
 
         internal TaxLoginForm()
         {
             Text = string.Empty;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(650, 430);
+            ClientSize = new Size(560, 485);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowIcon = false;
             BackColor = Color.FromArgb(247, 248, 250);
 
-            captcha.SetBounds(25, 20, ImageWidth, ImageHeight);
-            captcha.SizeMode = PictureBoxSizeMode.StretchImage;
-            captcha.BorderStyle = BorderStyle.None;
+            puzzlePanel.SetBounds(120, 35, 202, 202);
+            puzzlePanel.BorderStyle = BorderStyle.FixedSingle;
+            puzzlePanel.BackColor = Color.White;
+            Controls.Add(puzzlePanel);
 
-            piece.SizeMode = PictureBoxSizeMode.StretchImage;
-            piece.BorderStyle = BorderStyle.FixedSingle;
-            captcha.Controls.Add(piece);
+            emptySlot.SetBounds(PieceSize, PieceSize, PieceSize, PieceSize);
+            emptySlot.BackColor = Color.FromArgb(225, 228, 232);
+            emptySlot.BorderStyle = BorderStyle.FixedSingle;
+            puzzlePanel.Controls.Add(emptySlot);
 
-            slider.SetBounds(20, 265, 610, 40);
+            BuildPuzzleImage();
+
+            pieceStartX = puzzlePanel.Right + 8;
+            pieceTargetX = puzzlePanel.Left + PieceSize;
+            movingPiece.SetBounds(pieceStartX, puzzlePanel.Top + PieceSize, PieceSize, PieceSize);
+            movingPiece.SizeMode = PictureBoxSizeMode.Zoom;
+            movingPiece.BorderStyle = BorderStyle.FixedSingle;
+            movingPiece.Cursor = Cursors.Hand;
+            Controls.Add(movingPiece);
+            movingPiece.BringToFront();
+
+            slider.SetBounds(105, 255, 350, 42);
             slider.Minimum = 0;
-            slider.Maximum = SlotX - PieceStartX;
+            slider.Maximum = pieceStartX - pieceTargetX;
             slider.TickStyle = TickStyle.None;
-            slider.ValueChanged += (s, e) => piece.Left = PieceStartX + slider.Value;
+            slider.ValueChanged += (s, e) =>
+            {
+                if (!captchaPassed && movingPiece.Parent == this)
+                    movingPiece.Left = pieceStartX - slider.Value;
+            };
+
+            checkCaptcha.Text = "Проверить капчу";
+            checkCaptcha.SetBounds(205, 310, 150, 38);
+            checkCaptcha.FlatStyle = FlatStyle.Flat;
+            checkCaptcha.FlatAppearance.BorderSize = 0;
+            checkCaptcha.BackColor = Color.FromArgb(220, 231, 239);
+            checkCaptcha.ForeColor = Color.FromArgb(35, 39, 47);
+            checkCaptcha.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            checkCaptcha.Click += CheckCaptchaClick;
 
             StyleInput(login);
             StyleInput(password);
-            login.SetBounds(25, 315, 290, 34);
-            password.SetBounds(335, 315, 290, 34);
+            login.SetBounds(30, 370, 240, 35);
+            password.SetBounds(290, 370, 240, 35);
             password.UseSystemPasswordChar = true;
 
             var submit = new Button
             {
                 Text = "Войти",
-                Bounds = new Rectangle(255, 370, 140, 38),
+                Bounds = new Rectangle(205, 425, 150, 40),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(35, 39, 47),
                 ForeColor = Color.White,
@@ -75,9 +96,7 @@ namespace WindowsFormsApp1
             submit.FlatAppearance.BorderSize = 0;
             submit.Click += LoginClick;
 
-            Controls.AddRange(new Control[] { captcha, slider, login, password, submit });
-            BuildCaptcha();
-
+            Controls.AddRange(new Control[] { slider, checkCaptcha, login, password, submit });
             SendMessage(login.Handle, CueBannerMessage, IntPtr.Zero, "Логин");
             SendMessage(password.Handle, CueBannerMessage, IntPtr.Zero, "Пароль");
             AcceptButton = submit;
@@ -91,52 +110,87 @@ namespace WindowsFormsApp1
             input.ForeColor = Color.FromArgb(35, 39, 47);
         }
 
-        private void BuildCaptcha()
+        private void BuildPuzzleImage()
         {
             string imagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "captcha_champion.jpg");
             if (!File.Exists(imagePath))
                 throw new FileNotFoundException("Не найден файл captcha_champion.jpg рядом с приложением.", imagePath);
 
             using (var original = Image.FromFile(imagePath))
+            using (var square = new Bitmap(PieceSize * 2, PieceSize * 2))
             {
-                source = new Bitmap(ImageWidth, ImageHeight);
-                using (var g = Graphics.FromImage(source))
+                using (var g = Graphics.FromImage(square))
                 {
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.SmoothingMode = SmoothingMode.HighQuality;
-                    g.DrawImage(original, new Rectangle(0, 0, ImageWidth, ImageHeight));
+                    g.Clear(Color.White);
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    float scale = Math.Max((PieceSize * 2f) / original.Width, (PieceSize * 2f) / original.Height);
+                    int scaledWidth = (int)Math.Ceiling(original.Width * scale);
+                    int scaledHeight = (int)Math.Ceiling(original.Height * scale);
+                    int offsetX = (PieceSize * 2 - scaledWidth) / 2;
+                    int offsetY = (PieceSize * 2 - scaledHeight) / 2;
+                    g.DrawImage(original, new Rectangle(offsetX, offsetY, scaledWidth, scaledHeight));
                 }
-            }
 
-            pieceImage = new Bitmap(PieceWidth, PieceHeight);
-            using (var g = Graphics.FromImage(pieceImage))
+                AddFixedPiece(square, new Rectangle(0, 0, PieceSize, PieceSize), new Point(0, 0));
+                AddFixedPiece(square, new Rectangle(PieceSize, 0, PieceSize, PieceSize), new Point(PieceSize, 0));
+                AddFixedPiece(square, new Rectangle(0, PieceSize, PieceSize, PieceSize), new Point(0, PieceSize));
+
+                var lastFragment = new Bitmap(PieceSize, PieceSize);
+                using (var g = Graphics.FromImage(lastFragment))
+                {
+                    g.DrawImage(square, new Rectangle(0, 0, PieceSize, PieceSize),
+                        new Rectangle(PieceSize, PieceSize, PieceSize, PieceSize), GraphicsUnit.Pixel);
+                }
+                movingPiece.Image = lastFragment;
+            }
+        }
+
+        private void AddFixedPiece(Bitmap source, Rectangle sourceRect, Point location)
+        {
+            var fragment = new Bitmap(PieceSize, PieceSize);
+            using (var g = Graphics.FromImage(fragment))
             {
-                g.DrawImage(source,
-                    new Rectangle(0, 0, PieceWidth, PieceHeight),
-                    new Rectangle(SlotX, SlotY, PieceWidth, PieceHeight),
-                    GraphicsUnit.Pixel);
+                g.DrawImage(source, new Rectangle(0, 0, PieceSize, PieceSize), sourceRect, GraphicsUnit.Pixel);
             }
 
-            using (var g = Graphics.FromImage(source))
-            using (var fill = new SolidBrush(Color.FromArgb(155, 15, 18, 24)))
-            using (var outline = new Pen(Color.White, 2))
+            var picture = new PictureBox
             {
-                g.FillRectangle(fill, SlotX, SlotY, PieceWidth, PieceHeight);
-                g.DrawRectangle(outline, SlotX + 1, SlotY + 1, PieceWidth - 2, PieceHeight - 2);
+                Image = fragment,
+                Location = location,
+                Size = new Size(PieceSize, PieceSize),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Color.White
+            };
+            puzzlePanel.Controls.Add(picture);
+            picture.BringToFront();
+        }
+
+        private void CheckCaptchaClick(object sender, EventArgs e)
+        {
+            if (captchaPassed) return;
+
+            if (Math.Abs(movingPiece.Left - pieceTargetX) > 4)
+            {
+                MessageBox.Show("Совместите фрагмент с пустой ячейкой.", "CAPTCHA",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
-            captcha.Image = source;
-            piece.Image = pieceImage;
-            piece.SetBounds(PieceStartX, SlotY, PieceWidth, PieceHeight);
-            piece.BringToFront();
-            slider.Value = 0;
+            captchaPassed = true;
+            movingPiece.Parent = puzzlePanel;
+            movingPiece.Location = new Point(PieceSize, PieceSize);
+            movingPiece.BringToFront();
+            slider.Enabled = false;
+            checkCaptcha.Enabled = false;
+            emptySlot.Visible = false;
         }
 
         private void LoginClick(object sender, EventArgs e)
         {
-            if (Math.Abs(piece.Left - SlotX) > 7)
+            if (!captchaPassed)
             {
-                MessageBox.Show("Совместите фрагмент с пустым местом.", "Проверка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Сначала соберите капчу.", "Вход", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -171,8 +225,12 @@ namespace WindowsFormsApp1
         {
             if (disposing)
             {
-                if (source != null) source.Dispose();
-                if (pieceImage != null) pieceImage.Dispose();
+                if (movingPiece.Image != null) movingPiece.Image.Dispose();
+                foreach (Control control in puzzlePanel.Controls)
+                {
+                    var picture = control as PictureBox;
+                    if (picture != null && picture.Image != null) picture.Image.Dispose();
+                }
             }
             base.Dispose(disposing);
         }
