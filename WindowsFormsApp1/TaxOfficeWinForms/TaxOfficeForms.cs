@@ -1,73 +1,181 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.Data;
 using System.Data.SqlClient;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace WindowsFormsApp1
 {
     internal sealed class TaxLoginForm : Form
     {
+        private const int ImageWidth = 600;
+        private const int ImageHeight = 240;
+        private const int PieceWidth = 78;
+        private const int PieceHeight = 72;
+        private const int SlotX = 420;
+        private const int SlotY = 92;
+        private const int PieceStartX = 8;
+        private const int CueBannerMessage = 0x1501;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
         private readonly TextBox login = new TextBox();
         private readonly TextBox password = new TextBox();
         private readonly PictureBox captcha = new PictureBox();
         private readonly PictureBox piece = new PictureBox();
         private readonly TrackBar slider = new TrackBar();
         private Bitmap source;
-        private const int SlotX = 320, SlotY = 70, PieceW = 80, PieceH = 65;
+        private Bitmap pieceImage;
+
         internal TaxLoginForm()
         {
-            Text = "Налоговая инспекция — вход"; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(680, 570); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
-            var title = new Label { Text = "Вход в систему налоговой инспекции", Font = new Font("Segoe UI", 16, FontStyle.Bold), AutoSize = true, Location = new Point(28, 20) };
-            var loginLabel = new Label { Text = "Логин", AutoSize = true, Location = new Point(32, 80) }; login.SetBounds(32, 105, 245, 28);
-            var passLabel = new Label { Text = "Пароль", AutoSize = true, Location = new Point(32, 150) }; password.SetBounds(32, 175, 245, 28); password.UseSystemPasswordChar = true;
-            captcha.SetBounds(32, 225, 600, 240); captcha.BorderStyle = BorderStyle.FixedSingle; captcha.SizeMode = PictureBoxSizeMode.Normal;
-            piece.SizeMode = PictureBoxSizeMode.Normal; piece.BackColor = Color.Transparent; captcha.Controls.Add(piece);
-            var sliderLabel = new Label { Text = "Сдвиньте фрагмент на свободное место", AutoSize = true, Location = new Point(32, 475) };
-            slider.SetBounds(28, 492, 600, 42); slider.Minimum = 0; slider.Maximum = 390; slider.TickFrequency = 30; slider.ValueChanged += (s,e) => { piece.Left = 5 + slider.Value; };
-            var button = new Button { Text = "Войти", Bounds = new Rectangle(32, 535, 245, 30) }; button.Click += LoginClick;
-            Controls.AddRange(new Control[] { title, loginLabel, login, passLabel, password, captcha, sliderLabel, slider, button });
+            Text = string.Empty;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(650, 430);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowIcon = false;
+            BackColor = Color.FromArgb(247, 248, 250);
+
+            captcha.SetBounds(25, 20, ImageWidth, ImageHeight);
+            captcha.SizeMode = PictureBoxSizeMode.StretchImage;
+            captcha.BorderStyle = BorderStyle.None;
+
+            piece.SizeMode = PictureBoxSizeMode.StretchImage;
+            piece.BorderStyle = BorderStyle.FixedSingle;
+            captcha.Controls.Add(piece);
+
+            slider.SetBounds(20, 265, 610, 40);
+            slider.Minimum = 0;
+            slider.Maximum = SlotX - PieceStartX;
+            slider.TickStyle = TickStyle.None;
+            slider.ValueChanged += (s, e) => piece.Left = PieceStartX + slider.Value;
+
+            StyleInput(login);
+            StyleInput(password);
+            login.SetBounds(25, 315, 290, 34);
+            password.SetBounds(335, 315, 290, 34);
+            password.UseSystemPasswordChar = true;
+
+            var submit = new Button
+            {
+                Text = "Войти",
+                Bounds = new Rectangle(255, 370, 140, 38),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(35, 39, 47),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            submit.FlatAppearance.BorderSize = 0;
+            submit.Click += LoginClick;
+
+            Controls.AddRange(new Control[] { captcha, slider, login, password, submit });
             BuildCaptcha();
+
+            SendMessage(login.Handle, CueBannerMessage, IntPtr.Zero, "Логин");
+            SendMessage(password.Handle, CueBannerMessage, IntPtr.Zero, "Пароль");
+            AcceptButton = submit;
         }
+
+        private static void StyleInput(TextBox input)
+        {
+            input.BorderStyle = BorderStyle.FixedSingle;
+            input.Font = new Font("Segoe UI", 10);
+            input.BackColor = Color.White;
+            input.ForeColor = Color.FromArgb(35, 39, 47);
+        }
+
         private void BuildCaptcha()
         {
-            source = new Bitmap(600, 240);
-            using (var g = Graphics.FromImage(source))
-            using (var pen = new Pen(Color.FromArgb(210, 220, 228), 1))
-            using (var brush = new SolidBrush(Color.FromArgb(246, 248, 249)))
+            string imagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "captcha_champion.jpg");
+            if (!File.Exists(imagePath))
+                throw new FileNotFoundException("Не найден файл captcha_champion.jpg рядом с приложением.", imagePath);
+
+            using (var original = Image.FromFile(imagePath))
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Color.White); g.FillRectangle(brush, 0, 0, 600, 240);
-                for (int x=0;x<600;x+=30) g.DrawLine(pen,x,0,x,240);
-                for (int y=0;y<240;y+=30) g.DrawLine(pen,0,y,600,y);
-                g.DrawString("НАЛОГОВАЯ ИНСПЕКЦИЯ", new Font("Segoe UI", 16, FontStyle.Bold), Brushes.DarkSlateBlue, 32, 22);
-                g.DrawString("Проверка декларации", new Font("Segoe UI", 12), Brushes.DarkSlateGray, 34, 58);
-                g.FillRectangle(Brushes.LightSteelBlue, 55, 108, 170, 86); g.DrawRectangle(Pens.SteelBlue,55,108,170,86);
-                g.DrawString("ДЕКЛАРАЦИЯ", new Font("Segoe UI", 11, FontStyle.Bold), Brushes.Navy, 70, 120);
-                for(int i=0;i<3;i++) g.DrawLine(Pens.SlateGray,72,150+i*13,200,150+i*13);
-                g.FillRectangle(Brushes.Honeydew, 345, 112, 175, 82); g.DrawRectangle(Pens.SeaGreen,345,112,175,82);
-                g.DrawString("ПЛАТЕЖИ", new Font("Segoe UI", 11, FontStyle.Bold), Brushes.DarkGreen, 365, 127);
-                g.DrawString("КВИТАНЦИЯ", new Font("Segoe UI", 9), Brushes.Black, 365, 157);
+                source = new Bitmap(ImageWidth, ImageHeight);
+                using (var g = Graphics.FromImage(source))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    g.DrawImage(original, new Rectangle(0, 0, ImageWidth, ImageHeight));
+                }
             }
-            var crop = new Bitmap(PieceW,PieceH); using(var g=Graphics.FromImage(crop)) g.DrawImage(source,new Rectangle(0,0,PieceW,PieceH),new Rectangle(SlotX,SlotY,PieceW,PieceH),GraphicsUnit.Pixel);
-            using (var g = Graphics.FromImage(source)) { g.FillRectangle(Brushes.Gainsboro, SlotX, SlotY, PieceW, PieceH); g.DrawRectangle(Pens.DimGray, SlotX, SlotY, PieceW, PieceH); }
+
+            pieceImage = new Bitmap(PieceWidth, PieceHeight);
+            using (var g = Graphics.FromImage(pieceImage))
+            {
+                g.DrawImage(source,
+                    new Rectangle(0, 0, PieceWidth, PieceHeight),
+                    new Rectangle(SlotX, SlotY, PieceWidth, PieceHeight),
+                    GraphicsUnit.Pixel);
+            }
+
+            using (var g = Graphics.FromImage(source))
+            using (var fill = new SolidBrush(Color.FromArgb(155, 15, 18, 24)))
+            using (var outline = new Pen(Color.White, 2))
+            {
+                g.FillRectangle(fill, SlotX, SlotY, PieceWidth, PieceHeight);
+                g.DrawRectangle(outline, SlotX + 1, SlotY + 1, PieceWidth - 2, PieceHeight - 2);
+            }
+
             captcha.Image = source;
-            piece.Image = crop; piece.SetBounds(5,SlotY,PieceW,PieceH); slider.Value = 0;
+            piece.Image = pieceImage;
+            piece.SetBounds(PieceStartX, SlotY, PieceWidth, PieceHeight);
+            piece.BringToFront();
+            slider.Value = 0;
         }
+
         private void LoginClick(object sender, EventArgs e)
         {
-            if (piece.Left < SlotX-7 || piece.Left > SlotX+7) { MessageBox.Show("Сначала сдвиньте фрагмент CAPTCHA в пустое место.", "Проверка", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (String.IsNullOrWhiteSpace(login.Text) || String.IsNullOrWhiteSpace(password.Text)) { MessageBox.Show("Заполните логин и пароль.", "Проверка данных", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (Math.Abs(piece.Left - SlotX) > 7)
+            {
+                MessageBox.Show("Совместите фрагмент с пустым местом.", "Проверка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (String.IsNullOrWhiteSpace(login.Text) || String.IsNullOrEmpty(password.Text))
+            {
+                MessageBox.Show("Введите логин и пароль.", "Вход", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             try
             {
                 string result;
-                if (!TaxDatabase.Authenticate(login.Text.Trim(), password.Text, out result)) { MessageBox.Show(result, "Ошибка входа", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-                Hide(); using (var menu = new MainMenuForm(result)) menu.ShowDialog(this); Close();
+                if (!TaxDatabase.Authenticate(login.Text.Trim(), password.Text, out result))
+                {
+                    MessageBox.Show(result, "Вход", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                Hide();
+                using (var menu = new MainMenuForm(result))
+                    menu.ShowDialog(this);
+                Close();
             }
-            catch (Exception ex) { MessageBox.Show("Не удалось подключиться к базе данных. Проверьте SQL Server и строку подключения.\r\n" + ex.Message, "Ошибка подключения", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось подключиться к базе данных. Проверьте SQL Server и строку подключения.\r\n" + ex.Message,
+                    "Ошибка подключения", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-        protected override void Dispose(bool disposing) { if(disposing && source!=null) source.Dispose(); base.Dispose(disposing); }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (source != null) source.Dispose();
+                if (pieceImage != null) pieceImage.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 
     internal sealed class MainMenuForm : Form
@@ -133,5 +241,3 @@ namespace WindowsFormsApp1
         }
     }
 }
-
-
