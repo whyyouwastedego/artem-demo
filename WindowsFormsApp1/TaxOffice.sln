@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaxOfficeWinForms", "TaxOfficeWinForms\TaxInspection.csproj", "{9050C635-5D60-4189-9BAF-3C95511886F8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaxOfficeApi", "TaxOfficeApi\TaxOfficeApi.csproj", "{B8B0D5E1-2A73-4F17-91E8-8C50A4D2C1A7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9050C635-5D60-4189-9BAF-3C95511886F8}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+		{9050C635-5D60-4189-9BAF-3C95511886F8}.Debug|Any CPU.Build.0 = Debug|AnyCPU
+		{9050C635-5D60-4189-9BAF-3C95511886F8}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+		{9050C635-5D60-4189-9BAF-3C95511886F8}.Release|Any CPU.Build.0 = Release|AnyCPU
+		{B8B0D5E1-2A73-4F17-91E8-8C50A4D2C1A7}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+		{B8B0D5E1-2A73-4F17-91E8-8C50A4D2C1A7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B8B0D5E1-2A73-4F17-91E8-8C50A4D2C1A7}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+		{B8B0D5E1-2A73-4F17-91E8-8C50A4D2C1A7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
