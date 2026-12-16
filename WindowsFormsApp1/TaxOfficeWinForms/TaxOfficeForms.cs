@@ -68,7 +68,7 @@ namespace WindowsFormsApp1
                     movingPiece.Left = pieceStartX - slider.Value;
             };
 
-            checkCaptcha.Text = "Проверить капчу";
+            checkCaptcha.Text = "Проверить";
             checkCaptcha.SetBounds(205, 310, 150, 38);
             checkCaptcha.FlatStyle = FlatStyle.Flat;
             checkCaptcha.FlatAppearance.BorderSize = 0;
@@ -198,7 +198,6 @@ namespace WindowsFormsApp1
             movingPiece.Location = new Point(PieceSize, PieceSize);
             movingPiece.BringToFront();
             slider.Enabled = false;
-            checkCaptcha.Enabled = false;
             emptySlot.Visible = false;
         }
 
