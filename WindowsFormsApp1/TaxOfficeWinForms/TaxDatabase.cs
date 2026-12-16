@@ -45,18 +45,33 @@ namespace WindowsFormsApp1
             using (var command = new SqlCommand(
                 "UPDATE dbo.Accounts SET FailedAttempts=FailedAttempts+1, " +
                 "LockedUntil=CASE WHEN FailedAttempts+1>=3 THEN DATEADD(minute,10,SYSDATETIME()) ELSE '19000101' END " +
-                "OUTPUT inserted.FailedAttempts, inserted.LockedUntil WHERE Login=@login", connection))
+                "OUTPUT inserted.FailedAttempts, inserted.LockedUntil " +
+                "WHERE Login=@login AND (LockedUntil<='19000101' OR LockedUntil<=SYSDATETIME())", connection))
             {
                 command.Parameters.Add("@login", SqlDbType.NVarChar, 50).Value = login;
                 using (var reader = command.ExecuteReader())
                 {
-                    if (!reader.Read()) return "Аккаунт с таким логином не найден.";
-                    int attempts = reader.GetInt32(0);
-                    DateTime lockedUntil = reader.GetDateTime(1);
-                    if (lockedUntil > DateTime.Now)
-                        return "Аккаунт заблокирован на 10 минут. Повторите попытку после " + lockedUntil.ToString("HH:mm:ss") + ".";
-                    return "Капча не собрана. Неудачная попытка: " + attempts + " из 3.";
+                    if (reader.Read())
+                    {
+                        int attempts = reader.GetInt32(0);
+                        DateTime lockedUntil = reader.GetDateTime(1);
+                        if (lockedUntil > DateTime.Now)
+                            return "Аккаунт заблокирован на 10 минут. Повторите попытку после " + lockedUntil.ToString("HH:mm:ss") + ".";
+                        return "Капча не собрана. Неудачная попытка: " + attempts + " из 3.";
+                    }
                 }
+            }
+
+            using (var connection = OpenConnection())
+            using (var command = new SqlCommand("SELECT LockedUntil FROM dbo.Accounts WHERE Login=@login", connection))
+            {
+                command.Parameters.Add("@login", SqlDbType.NVarChar, 50).Value = login;
+                object value = command.ExecuteScalar();
+                if (value == null || value == DBNull.Value) return "Аккаунт с таким логином не найден.";
+                DateTime lockedUntil = (DateTime)value;
+                if (lockedUntil > DateTime.Now)
+                    return "Аккаунт заблокирован до " + lockedUntil.ToString("dd.MM.yyyy HH:mm") + ".";
+                return "Не удалось записать попытку. Повтори проверку.";
             }
         }
 
