@@ -202,3 +202,47 @@ WHERE NOT EXISTS (
  WHERE i.TaxpayerId=t.TaxpayerId AND i.StartedOn=v.StartedOn
 );
 GO
+
+
+/* Гарантируем минимум 5 строк в справочниках, аккаунтах и заметках.
+   Вставки идемпотентны: повторный запуск не создаёт дубликаты. */
+INSERT dbo.TaxTypes(TypeName,RatePercent,Description)
+SELECT v.TypeName,v.RatePercent,v.Description
+FROM (VALUES
+(N'Транспортный налог',1.50,N'Налог на зарегистрированные транспортные средства'),
+(N'Земельный налог',1.50,N'Налог на земельные участки')
+) v(TypeName,RatePercent,Description)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.TaxTypes tt WHERE tt.TypeName=v.TypeName);
+GO
+
+INSERT dbo.Accounts(Login,PasswordHash,DisplayName,RoleName)
+SELECT v.Login,CONVERT(varchar(64),HASHBYTES('SHA2_256',v.PlainPassword),2),v.DisplayName,v.RoleName
+FROM (VALUES
+(N'inspector1',N'demo123',N'Анна Петрова',N'Инспектор'),
+(N'inspector2',N'demo123',N'Павел Сидоров',N'Инспектор'),
+(N'inspector3',N'demo123',N'Мария Кузнецова',N'Инспектор'),
+(N'admin2',N'demo123',N'Дмитрий Смирнов',N'Администратор')
+) v(Login,PlainPassword,DisplayName,RoleName)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Accounts a WHERE a.Login=v.Login);
+GO
+
+INSERT dbo.Notes(Login,Title,NoteText,CreatedAt,DueDate)
+SELECT v.Login,v.Title,v.NoteText,v.CreatedAt,v.DueDate
+FROM (VALUES
+(N'admin',N'Сверить поступившие платежи',N'Сопоставить платежные поручения с декларациями за 2025 год.',CONVERT(datetime2,'2026-06-02T10:00:00'),CONVERT(date,'2026-06-12')),
+(N'inspector1',N'Проверка ООО Вектор',N'Проверить документы по налогу на прибыль и запросить недостающие сведения.',CONVERT(datetime2,'2026-06-03T11:30:00'),CONVERT(date,'2026-06-14')),
+(N'inspector2',N'Уточнить декларацию',N'Связаться с налогоплательщиком для уточнения суммы дохода.',CONVERT(datetime2,'2026-06-04T09:15:00'),CONVERT(date,'2026-06-16')),
+(N'inspector3',N'Подготовить отчет',N'Сформировать сводку по завершенным и текущим проверкам.',CONVERT(datetime2,'2026-06-05T14:00:00'),CONVERT(date,'2026-06-18'))
+) v(Login,Title,NoteText,CreatedAt,DueDate)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Notes n WHERE n.Login=v.Login AND n.Title=v.Title);
+GO
+
+/* Контроль: после выполнения в каждой таблице должно быть не меньше 5 строк. */
+SELECT N'Taxpayers' AS TableName, COUNT(*) AS RowCount FROM dbo.Taxpayers
+UNION ALL SELECT N'TaxTypes', COUNT(*) FROM dbo.TaxTypes
+UNION ALL SELECT N'Declarations', COUNT(*) FROM dbo.Declarations
+UNION ALL SELECT N'Payments', COUNT(*) FROM dbo.Payments
+UNION ALL SELECT N'Inspections', COUNT(*) FROM dbo.Inspections
+UNION ALL SELECT N'Accounts', COUNT(*) FROM dbo.Accounts
+UNION ALL SELECT N'Notes', COUNT(*) FROM dbo.Notes;
+GO
