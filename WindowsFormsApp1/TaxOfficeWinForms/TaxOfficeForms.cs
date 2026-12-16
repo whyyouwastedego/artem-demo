@@ -96,7 +96,24 @@ namespace WindowsFormsApp1
             submit.FlatAppearance.BorderSize = 0;
             submit.Click += LoginClick;
 
-            Controls.AddRange(new Control[] { slider, checkCaptcha, login, password, submit });
+            var databaseSettings = new Button
+            {
+                Text = "Подключение к БД",
+                Bounds = new Rectangle(390, 8, 160, 28),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(232, 236, 240),
+                ForeColor = Color.FromArgb(35, 39, 47),
+                Font = new Font("Segoe UI", 8, FontStyle.Regular),
+                Cursor = Cursors.Hand
+            };
+            databaseSettings.FlatAppearance.BorderSize = 0;
+            databaseSettings.Click += (s, e) =>
+            {
+                using (var settings = new DatabaseConnectionForm())
+                    settings.ShowDialog(this);
+            };
+
+            Controls.AddRange(new Control[] { slider, checkCaptcha, login, password, submit, databaseSettings });
             SendMessage(login.Handle, CueBannerMessage, IntPtr.Zero, "Логин");
             SendMessage(password.Handle, CueBannerMessage, IntPtr.Zero, "Пароль");
             AcceptButton = submit;
@@ -248,6 +265,81 @@ namespace WindowsFormsApp1
                 }
             }
             base.Dispose(disposing);
+        }
+    }
+
+    internal sealed class DatabaseConnectionForm : Form
+    {
+        private readonly TextBox server = new TextBox();
+
+        internal DatabaseConnectionForm()
+        {
+            Text = "Настройка подключения к SQL Server";
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(460, 190);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+
+            Controls.Add(new Label
+            {
+                Text = "Имя сервера / экземпляра SQL Server:",
+                AutoSize = true,
+                Location = new Point(20, 20)
+            });
+
+            server.SetBounds(20, 48, 420, 30);
+            server.Font = new Font("Segoe UI", 10);
+            server.Text = TaxDatabase.CurrentServer;
+            Controls.Add(server);
+
+            Controls.Add(new Label
+            {
+                Text = "Примеры: .  |  .\\SQLEXPRESS  |  (localdb)\\MSSQLLocalDB  |  ИМЯ-ПК\\SQLEXPRESS",
+                AutoSize = true,
+                Location = new Point(20, 86),
+                ForeColor = Color.DimGray
+            });
+
+            var testAndSave = new Button
+            {
+                Text = "Проверить и сохранить",
+                Bounds = new Rectangle(20, 125, 190, 38),
+                BackColor = Color.FromArgb(35, 39, 47),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            testAndSave.FlatAppearance.BorderSize = 0;
+            testAndSave.Click += TestAndSave;
+            Controls.Add(testAndSave);
+
+            var cancel = new Button
+            {
+                Text = "Закрыть",
+                Bounds = new Rectangle(225, 125, 100, 38),
+                DialogResult = DialogResult.Cancel
+            };
+            Controls.Add(cancel);
+            CancelButton = cancel;
+        }
+
+        private void TestAndSave(object sender, EventArgs e)
+        {
+            string value = server.Text.Trim();
+            try
+            {
+                TaxDatabase.TestConnection(value);
+                TaxDatabase.SaveServer(value);
+                MessageBox.Show("Подключение успешно! Настройки сохранены для текущего пользователя Windows.",
+                    "SQL Server", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось подключиться. Проверь имя экземпляра SQL Server и убедись, что база TaxOfficeDB создана.\r\n\r\n" + ex.Message,
+                    "Ошибка подключения", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 
