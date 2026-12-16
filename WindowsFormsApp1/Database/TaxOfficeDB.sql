@@ -109,3 +109,96 @@ GROUP BY tt.TypeName ORDER BY TotalDeclared DESC;
 GO
 
 
+
+
+/* Дополнительные демонстрационные данные. Все ИНН/контакты вымышлены.
+   Блок можно запускать повторно: существующие записи не дублируются. */
+INSERT dbo.Taxpayers(TaxpayerType,FullName,TaxNumber,Phone,Email,RegisteredOn)
+SELECT v.TaxpayerType,v.FullName,v.TaxNumber,v.Phone,v.Email,v.RegisteredOn
+FROM (VALUES
+(N'Физическое лицо',N'Петрова Анна Сергеевна',N'770200200201',N'+7 900 301-10-01',N'petrova@example.ru',CONVERT(date,'2024-02-12')),
+(N'Физическое лицо',N'Сидоров Павел Андреевич',N'770300300302',N'+7 900 301-10-02',N'sidorov@example.ru',CONVERT(date,'2024-03-08')),
+(N'Физическое лицо',N'Кузнецова Мария Игоревна',N'770400400403',N'+7 900 301-10-03',N'kuznetsova@example.ru',CONVERT(date,'2024-04-19')),
+(N'Физическое лицо',N'Смирнов Дмитрий Олегович',N'770500500504',N'+7 900 301-10-04',N'smirnov@example.ru',CONVERT(date,'2024-06-03')),
+(N'Физическое лицо',N'Волкова Елена Павловна',N'770600600605',N'+7 900 301-10-05',N'volkova@example.ru',CONVERT(date,'2024-07-22')),
+(N'Физическое лицо',N'Морозов Кирилл Денисович',N'770700700706',N'+7 900 301-10-06',N'morozov@example.ru',CONVERT(date,'2024-09-11')),
+(N'Организация',N'ООО Вектор',N'7702002002',N'+7 900 401-20-01',N'info@vector.example',CONVERT(date,'2023-10-05')),
+(N'Организация',N'ООО Альфа',N'7703003003',N'+7 900 401-20-02',N'office@alpha.example',CONVERT(date,'2023-11-17')),
+(N'Организация',N'ООО Горизонт',N'7704004004',N'+7 900 401-20-03',N'hello@gorizont.example',CONVERT(date,'2024-01-29')),
+(N'Организация',N'АО ТехноСервис',N'7705005005',N'+7 900 401-20-04',N'contact@technoservice.example',CONVERT(date,'2024-05-14')),
+(N'Организация',N'ООО Маяк',N'7706006006',N'+7 900 401-20-05',N'mail@mayak.example',CONVERT(date,'2024-08-08')),
+(N'Организация',N'ООО Север',N'7707007007',N'+7 900 401-20-06',N'office@sever.example',CONVERT(date,'2024-10-21'))
+) v(TaxpayerType,FullName,TaxNumber,Phone,Email,RegisteredOn)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Taxpayers t WHERE t.TaxNumber=v.TaxNumber);
+GO
+
+/* Декларации по существующим видам налогов и налогоплательщикам. */
+INSERT dbo.Declarations(TaxpayerId,TaxTypeId,TaxYear,FiledOn,DeclaredAmount,Status)
+SELECT t.TaxpayerId,tt.TaxTypeId,v.TaxYear,v.FiledOn,v.DeclaredAmount,v.Status
+FROM (VALUES
+(N'770200200201',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-03-12'),640000.00,N'Принята'),
+(N'770300300302',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-03-18'),910000.00,N'На проверке'),
+(N'770400400403',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-03-21'),520000.00,N'Принята'),
+(N'770500500504',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-04-02'),780000.00,N'Отклонена'),
+(N'770600600605',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-04-07'),1150000.00,N'Принята'),
+(N'770700700706',N'Налог на доходы физических лиц',2025,CONVERT(date,'2026-04-11'),430000.00,N'На проверке'),
+(N'7702002002',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-03-16'),1850000.00,N'Принята'),
+(N'7703003003',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-03-22'),2640000.00,N'На проверке'),
+(N'7704004004',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-03-28'),1320000.00,N'Принята'),
+(N'7705005005',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-04-04'),3190000.00,N'Принята'),
+(N'7706006006',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-04-09'),970000.00,N'Отклонена'),
+(N'7707007007',N'Налог на прибыль организаций',2025,CONVERT(date,'2026-04-13'),2210000.00,N'На проверке'),
+(N'7702002002',N'Налог на имущество',2025,CONVERT(date,'2026-03-25'),410000.00,N'Принята'),
+(N'7704004004',N'Налог на имущество',2025,CONVERT(date,'2026-04-01'),285000.00,N'На проверке'),
+(N'7706006006',N'Налог на имущество',2025,CONVERT(date,'2026-04-10'),360000.00,N'Принята')
+) v(TaxNumber,TypeName,TaxYear,FiledOn,DeclaredAmount,Status)
+INNER JOIN dbo.Taxpayers t ON t.TaxNumber=v.TaxNumber
+INNER JOIN dbo.TaxTypes tt ON tt.TypeName=v.TypeName
+WHERE NOT EXISTS (
+ SELECT 1 FROM dbo.Declarations d
+ WHERE d.TaxpayerId=t.TaxpayerId AND d.TaxTypeId=tt.TaxTypeId AND d.TaxYear=v.TaxYear
+);
+GO
+
+/* Платежи по части деклараций: есть оплаченные, ожидающие и просроченные. */
+INSERT dbo.Payments(DeclarationId,TaxpayerId,PaymentDate,Amount,PaymentStatus)
+SELECT d.DeclarationId,d.TaxpayerId,v.PaymentDate,v.Amount,v.PaymentStatus
+FROM (VALUES
+(N'770200200201',N'Налог на доходы физических лиц',N'Оплачен',CONVERT(date,'2026-04-15'),83200.00),
+(N'770300300302',N'Налог на доходы физических лиц',N'Ожидает оплаты',CONVERT(date,'2026-04-20'),118300.00),
+(N'770400400403',N'Налог на доходы физических лиц',N'Оплачен',CONVERT(date,'2026-04-22'),67600.00),
+(N'770500500504',N'Налог на доходы физических лиц',N'Просрочен',CONVERT(date,'2026-04-25'),101400.00),
+(N'770600600605',N'Налог на доходы физических лиц',N'Оплачен',CONVERT(date,'2026-04-27'),149500.00),
+(N'7702002002',N'Налог на прибыль организаций',N'Оплачен',CONVERT(date,'2026-04-18'),370000.00),
+(N'7703003003',N'Налог на прибыль организаций',N'Ожидает оплаты',CONVERT(date,'2026-04-23'),528000.00),
+(N'7704004004',N'Налог на прибыль организаций',N'Оплачен',CONVERT(date,'2026-04-29'),264000.00),
+(N'7705005005',N'Налог на прибыль организаций',N'Просрочен',CONVERT(date,'2026-05-03'),638000.00),
+(N'7706006006',N'Налог на прибыль организаций',N'Оплачен',CONVERT(date,'2026-05-08'),194000.00),
+(N'7702002002',N'Налог на имущество',N'Ожидает оплаты',CONVERT(date,'2026-05-12'),90200.00),
+(N'7704004004',N'Налог на имущество',N'Оплачен',CONVERT(date,'2026-05-15'),62700.00)
+) v(TaxNumber,TypeName,PaymentStatus,PaymentDate,Amount)
+INNER JOIN dbo.Taxpayers t ON t.TaxNumber=v.TaxNumber
+INNER JOIN dbo.TaxTypes tt ON tt.TypeName=v.TypeName
+INNER JOIN dbo.Declarations d ON d.TaxpayerId=t.TaxpayerId AND d.TaxTypeId=tt.TaxTypeId AND d.TaxYear=2025
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Payments p WHERE p.DeclarationId=d.DeclarationId);
+GO
+
+/* История проверок для разных категорий налогоплательщиков. */
+INSERT dbo.Inspections(TaxpayerId,StartedOn,CompletedOn,InspectionStatus,Result)
+SELECT t.TaxpayerId,v.StartedOn,v.CompletedOn,v.InspectionStatus,v.Result
+FROM (VALUES
+(N'770200200201',CONVERT(date,'2026-05-02'),CONVERT(date,'2026-05-12'),N'Завершена',N'Документы представлены полностью, нарушений не выявлено.'),
+(N'770300300302',CONVERT(date,'2026-05-06'),CONVERT(date,'1900-01-01'),N'В работе',N'Ожидается подтверждение заявленных расходов.'),
+(N'770500500504',CONVERT(date,'2026-05-09'),CONVERT(date,'2026-05-19'),N'Завершена',N'Обнаружено расхождение в сумме дохода.'),
+(N'770600600605',CONVERT(date,'2026-05-14'),CONVERT(date,'2026-05-22'),N'Завершена',N'Данные декларации подтверждены.'),
+(N'7702002002',CONVERT(date,'2026-05-03'),CONVERT(date,'2026-05-24'),N'Завершена',N'Проверка бухгалтерской отчетности завершена.'),
+(N'7703003003',CONVERT(date,'2026-05-11'),CONVERT(date,'1900-01-01'),N'В работе',N'Запрошены первичные документы и договоры.'),
+(N'7705005005',CONVERT(date,'2026-05-17'),CONVERT(date,'1900-01-01'),N'В работе',N'Проводится сверка платежных поручений.'),
+(N'7707007007',CONVERT(date,'2026-05-20'),CONVERT(date,'2026-05-29'),N'Завершена',N'Нарушений не выявлено.')
+) v(TaxNumber,StartedOn,CompletedOn,InspectionStatus,Result)
+INNER JOIN dbo.Taxpayers t ON t.TaxNumber=v.TaxNumber
+WHERE NOT EXISTS (
+ SELECT 1 FROM dbo.Inspections i
+ WHERE i.TaxpayerId=t.TaxpayerId AND i.StartedOn=v.StartedOn
+);
+GO
