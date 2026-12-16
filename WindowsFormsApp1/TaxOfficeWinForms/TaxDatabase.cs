@@ -4,12 +4,80 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Security.Cryptography;
 using System.Text;
+using System.IO;
 
 namespace WindowsFormsApp1
 {
     internal static class TaxDatabase
     {
-        internal static readonly string ConnectionString = ConfigurationManager.ConnectionStrings["TaxOfficeDB"].ConnectionString;
+        private static readonly string SettingsDirectory =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaxInspection");
+        private static readonly string SettingsFile = Path.Combine(SettingsDirectory, "connection.txt");
+
+        internal static string ConnectionString
+        {
+            get
+            {
+                if (File.Exists(SettingsFile))
+                {
+                    string savedServer = File.ReadAllText(SettingsFile).Trim();
+                    if (!String.IsNullOrWhiteSpace(savedServer))
+                        return BuildConnectionString(savedServer);
+                }
+
+                var configured = ConfigurationManager.ConnectionStrings["TaxOfficeDB"];
+                return configured == null
+                    ? BuildConnectionString(".")
+                    : configured.ConnectionString;
+            }
+        }
+
+        internal static string CurrentServer
+        {
+            get
+            {
+                try { return new SqlConnectionStringBuilder(ConnectionString).DataSource; }
+                catch { return "."; }
+            }
+        }
+
+        internal static string BuildConnectionString(string server)
+        {
+            var builder = new SqlConnectionStringBuilder
+            {
+                DataSource = server,
+                InitialCatalog = "TaxOfficeDB",
+                IntegratedSecurity = true,
+                TrustServerCertificate = true,
+                ConnectTimeout = 5,
+                ApplicationName = "TaxInspection"
+            };
+            return builder.ConnectionString;
+        }
+
+        internal static void SaveServer(string server)
+        {
+            if (String.IsNullOrWhiteSpace(server))
+                throw new ArgumentException("Укажи имя SQL Server или экземпляра.");
+
+            Directory.CreateDirectory(SettingsDirectory);
+            File.WriteAllText(SettingsFile, server.Trim());
+        }
+
+        internal static void TestConnection(string server)
+        {
+            using (var connection = new SqlConnection(BuildConnectionString(server)))
+            {
+                connection.Open();
+                using (var command = new SqlCommand("SELECT DB_ID(N'TaxOfficeDB')", connection))
+                {
+                    object result = command.ExecuteScalar();
+                    if (result == null || result == DBNull.Value)
+                        throw new InvalidOperationException("Сервер доступен, но база TaxOfficeDB не найдена. Сначала выполни SQL-скрипт создания базы.");
+                }
+            }
+        }
+
         internal static SqlConnection OpenConnection()
         {
             var connection = new SqlConnection(ConnectionString);
