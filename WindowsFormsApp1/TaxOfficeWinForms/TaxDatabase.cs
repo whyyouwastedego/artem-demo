@@ -38,6 +38,28 @@ namespace WindowsFormsApp1
                 return result.ToString();
             }
         }
+
+        internal static string RegisterFailedCaptchaAttempt(string login)
+        {
+            using (var connection = OpenConnection())
+            using (var command = new SqlCommand(
+                "UPDATE dbo.Accounts SET FailedAttempts=FailedAttempts+1, " +
+                "LockedUntil=CASE WHEN FailedAttempts+1>=3 THEN DATEADD(minute,10,SYSDATETIME()) ELSE '19000101' END " +
+                "OUTPUT inserted.FailedAttempts, inserted.LockedUntil WHERE Login=@login", connection))
+            {
+                command.Parameters.Add("@login", SqlDbType.NVarChar, 50).Value = login;
+                using (var reader = command.ExecuteReader())
+                {
+                    if (!reader.Read()) return "Аккаунт с таким логином не найден.";
+                    int attempts = reader.GetInt32(0);
+                    DateTime lockedUntil = reader.GetDateTime(1);
+                    if (lockedUntil > DateTime.Now)
+                        return "Аккаунт заблокирован на 10 минут. Повторите попытку после " + lockedUntil.ToString("HH:mm:ss") + ".";
+                    return "Капча не собрана. Неудачная попытка: " + attempts + " из 3.";
+                }
+            }
+        }
+
         internal static bool Authenticate(string login, string password, out string message)
         {
             message = "Неверный логин или пароль.";
@@ -65,9 +87,9 @@ namespace WindowsFormsApp1
                         message = displayName;
                         return true;
                     }
-                    using (var fail = new SqlCommand("UPDATE dbo.Accounts SET FailedAttempts=FailedAttempts+1, LockedUntil=CASE WHEN FailedAttempts+1>=5 THEN DATEADD(minute,10,SYSDATETIME()) ELSE '19000101' END WHERE AccountId=@id", connection))
+                    using (var fail = new SqlCommand("UPDATE dbo.Accounts SET FailedAttempts=FailedAttempts+1, LockedUntil=CASE WHEN FailedAttempts+1>=3 THEN DATEADD(minute,10,SYSDATETIME()) ELSE '19000101' END WHERE AccountId=@id", connection))
                     { fail.Parameters.Add("@id", SqlDbType.Int).Value = id; fail.ExecuteNonQuery(); }
-                    message = "Неверный логин или пароль. После пяти ошибок доступ блокируется на 10 минут.";
+                    message = "Неверный логин или пароль. После трёх ошибок доступ блокируется на 10 минут.";
                     return false;
                 }
             }
