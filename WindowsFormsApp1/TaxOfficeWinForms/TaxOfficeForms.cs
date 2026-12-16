@@ -172,8 +172,24 @@ namespace WindowsFormsApp1
 
             if (Math.Abs(movingPiece.Left - pieceTargetX) > 4)
             {
-                MessageBox.Show("Совместите фрагмент с пустой ячейкой.", "CAPTCHA",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (String.IsNullOrWhiteSpace(login.Text))
+                {
+                    MessageBox.Show("Сначала введи логин, чтобы попытка была привязана к аккаунту.",
+                        "CAPTCHA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    login.Focus();
+                    return;
+                }
+
+                try
+                {
+                    string result = TaxDatabase.RegisterFailedCaptchaAttempt(login.Text.Trim());
+                    MessageBox.Show(result, "CAPTCHA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Не удалось записать попытку: " + ex.Message,
+                        "Ошибка базы данных", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
                 return;
             }
 
